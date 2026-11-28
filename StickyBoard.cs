@@ -36,6 +36,9 @@ namespace StickyBoard
         const int WM_NCHITTEST = 0x84;
         const int WM_HOTKEY = 0x312;
         const int WM_NCLBUTTONDOWN = 0xA1;
+        const int WM_SYSCOMMAND = 0x112;
+        const int SC_MINIMIZE = 0xF020;
+        const int WS_EX_TOOLWINDOW = 0x80;
         const int HTCAPTION = 2;
         const int HTCLIENT = 1;
         const int EM_SETCUEBANNER = 0x1501;
@@ -740,6 +743,17 @@ namespace StickyBoard
             get { return true; }
         }
 
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                // 工具窗口：不进任务栏和 Alt+Tab，也不被「显示桌面」当成普通窗口最小化
+                cp.ExStyle |= WS_EX_TOOLWINDOW;
+                return cp;
+            }
+        }
+
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
@@ -761,6 +775,14 @@ namespace StickyBoard
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
+
+            // 兜底：任何途径（显示桌面 / Win+D / 系统命令）把便签最小化后，立刻弹回来
+            if (WindowState == FormWindowState.Minimized)
+            {
+                WindowState = FormWindowState.Normal;
+                return;
+            }
+
             if (Width > 0 && Height > 0)
             {
                 using (GraphicsPath p = Round(new Rectangle(0, 0, Width, Height), (int)(11 * S)))
@@ -832,6 +854,12 @@ namespace StickyBoard
             if (m.Msg == WM_HOTKEY)
             {
                 if (m.WParam.ToInt32() == HOTKEY_ID) ToggleVisible();
+                return;
+            }
+
+            if (m.Msg == WM_SYSCOMMAND && ((int)m.WParam & 0xFFF0) == SC_MINIMIZE)
+            {
+                // 便签不参与最小化：Alt+Tab 之外的所有「最小化」请求一律忽略
                 return;
             }
 

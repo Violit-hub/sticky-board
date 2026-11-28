@@ -2,3 +2,5 @@ dist/
 *.log
 *.user
 .vs/
+
+_test/
